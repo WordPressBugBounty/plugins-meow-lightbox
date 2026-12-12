@@ -3,8 +3,8 @@ Contributors: TigrouMeow
 Tags: lightbox, responsive, exif, photoswipe, photography
 Donate link: https://www.patreon.com/meowapps
 Requires at least: 6.0
-Tested up to: 7.1
-Stable tag: 5.6.5
+Tested up to: 7.2
+Stable tag: 5.6.6
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -18,6 +18,8 @@ The elegant lightbox built for photographers. Fast, responsive, and displays you
 Stop settling for bloated lightboxes that slow down your site! 😘
 
 Meow Lightbox focuses on what photographers actually need: **Beautiful Presentation** and **Technical Details**. Choose between our custom engine or PhotoSwipe, both optimized for performance. Check out [our official site](https://meowapps.com/meow-lightbox/) to see it in action.
+
+[youtube https://youtu.be/N0TM1hUYQjk]
 
 == Core Features ==
 
@@ -152,6 +154,17 @@ Yes! Use arrow keys to navigate, ESC to close, and keyboard shortcuts for all co
 Meow Lightbox works great with translation plugins and multilingual setups.
 
 == Changelog ==
+
+= 5.6.6 (2026/12/12) =
+* Add: New Meow Apps dashboard in the admin.
+* Update: Photo dates in the lightbox now follow the site language.
+* Update: Map assets are only loaded when the location map is enabled.
+* Fix: Deep linking: keeps the page's query string, and the link is no longer cleared when the lightbox reopens.
+* Fix: Lightbox no longer closes for good when an infinite-scroll gallery loads more images while it is open.
+* Fix: Diagnostics: long results now wrap in the display.
+* 🎵 Discuss with others about Meow Lightbox on [the Discord](https://discord.gg/bHDGh38).
+* 🌴 Keep us motivated with [a little review here](https://wordpress.org/support/plugin/meow-lightbox/reviews/). Thank you!
+* 🥰 If you want to help us, check our [Patreon](https://www.patreon.com/meowapps). Thank you!
 
 = 5.6.5 (2026/10/30) =
 * Fix: Security: Escape attribute values when the HTML parser rewrites a tag that has a duplicated attribute.

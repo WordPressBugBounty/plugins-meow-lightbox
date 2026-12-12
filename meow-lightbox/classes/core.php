@@ -88,11 +88,11 @@ class Meow_MWL_Core {
 			// Load the scripts for the lightbox
 			$this->lightbox_added( );
 			
-			// If a pro feature is enabled, we need to load the pro scripts as well
-			if ( $this->map !== null ) {
-				if ( $this->has_pro_options() ) {
-					$this->map->lightbox_added();
-				}
+			// The Pro assets (lightbox-pro.js, style-pro.min.css) only hold the map and Leaflet;
+			// slideshow and deep linking live in lightbox.js. Loading them for those two shipped
+			// 146 KB of Leaflet to every page (reported by Robert Seyfriedsberger, 2026-11-30).
+			if ( $this->map !== null && $this->get_option( 'map', false ) ) {
+				$this->map->lightbox_added();
 			}
 
 
@@ -606,7 +606,9 @@ class Meow_MWL_Core {
 				$date_parts[] = get_option( 'time_format' );
 			}
 			$date_format = implode( ' - ', $date_parts );
-			$date = $date_format ? date( $date_format, $timestamp ) : '';
+			// date_i18n, not date(): month and day names follow the site language (wp.org report,
+			// 12-2026). It formats the EXIF time as is, without wp_date()'s timezone shift.
+			$date = $date_format ? date_i18n( $date_format, $timestamp ) : '';
 		}
 
 		// Check if the Meow_MWL_Filters filters exist - Try with mwl_img_focal_length
@@ -1355,22 +1357,6 @@ class Meow_MWL_Core {
 	function get_option( $option_name, $default = null ) {
 		$options = $this->get_all_options();
 		return $options[ $option_name ] ?? $default;
-	}
-
-	function has_pro_options() {
-		$pro_options = [
-			'map',
-			'slideshow',
-			'deep_linking',
-		];
-
-		foreach ( $pro_options as $option ) {
-			if ( $this->get_option( $option, false ) ) {
-				return true;
-			}
-		}
-
-		return false;
 	}
 
 	function reset_options() {

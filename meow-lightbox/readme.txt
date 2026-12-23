@@ -4,7 +4,7 @@ Tags: lightbox, responsive, exif, photoswipe, photography
 Donate link: https://www.patreon.com/meowapps
 Requires at least: 6.0
 Tested up to: 7.2
-Stable tag: 5.6.6
+Stable tag: 5.6.7
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -154,6 +154,11 @@ Yes! Use arrow keys to navigate, ESC to close, and keyboard shortcuts for all co
 Meow Lightbox works great with translation plugins and multilingual setups.
 
 == Changelog ==
+
+= 5.6.7 (2026/12/23) =
+* Fix: Security: Hardening in the image detection.
+* Fix: Core: Umlauts no longer altered in scripts, and crash on very large pages with Output Buffering.
+* Fix: Lightbox: Previous and next arrows no longer close the lightbox when the admin bar or a builder's styles are loaded.
 
 = 5.6.6 (2026/12/12) =
 * Add: New Meow Apps dashboard in the admin.

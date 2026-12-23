@@ -10,7 +10,8 @@ class Meow_MWL_Core {
 	public $isInfinite = false;
 	public $isObMode = false; // use OB on the whole page, or only go through the the_content ($renderingMode will be ignored)
 	public $parsingEngine = 'HtmlDomParser'; // 'HtmlDomParser' (less prone to break badly formatted HTML) or 'DiDom' (faster)
-	public $renderingMode = 'rewrite'; // 'replace' within the HTML or 'rewrite' the DOM completely
+	public $renderingMode = 'rewrite'; // 'replace' for the content of a post, 'rewrite' for the whole page
+	private $engine = 'HtmlDomParser'; // The engine which really parsed the current buffer
 	public $imageSize = false;
 	public $disableCache = false;
 	private $isEnqueued = false;
@@ -867,7 +868,7 @@ class Meow_MWL_Core {
 
 		foreach ( $elements as $element ) {
 			// Get the classes from the element.
-			if ( $this->parsingEngine === 'HtmlDomParser' ) {
+			if ( $this->engine === 'HtmlDomParser' ) {
 				$element->{'data-mwl-ignored'} = 'true';
 			} else {
 				$element->attr( 'data-mwl-ignored', 'true' );
@@ -888,17 +889,15 @@ class Meow_MWL_Core {
 	 * Once we have the ID we can write data-mwl-img-id in the element. Then in the front we can link the element to the mwl_data.
 	 * 
 	 * @param $element
-	 * @param $buffer
+	 * @return array|null The attribute to add and its value.
 	 * 
 	 */
-	function lightboxify_element( $element, $buffer ) {
+	private function lightboxify_element( $element ) {
 		$mediaId = null;
 		$classes = '';
-		// Capture the original HTML string for this element.
-		$from = (string) $element;
 
 		// Get the classes from the element.
-		if ( $this->parsingEngine === 'HtmlDomParser' ) {
+		if ( $this->engine === 'HtmlDomParser' ) {
 			$classes = $element->class;
 			$isIgnored = $element->{'data-mwl-ignored'};
 		} else {
@@ -908,7 +907,7 @@ class Meow_MWL_Core {
 
 		// Skip if element was marked as ignored by lightbox_ignore_element
 		if ( $isIgnored ) {
-			return false;
+			return null;
 		}
 	
 		// Check for a WordPress media ID in the classes.
@@ -931,11 +930,11 @@ class Meow_MWL_Core {
 			$tag = '';
 	
 			// Get the tag name and the src attributes based on the parsing engine.
-			if ( $this->parsingEngine === 'HtmlDomParser' ) {
+			if ( $this->engine === 'HtmlDomParser' ) {
 				$tag = $element->tag;
 				$src = $element->src;
 				$mglSrc = $element->{'mgl-src'};
-			} else if ( $this->parsingEngine === 'DiDom' ) {
+			} else if ( $this->engine === 'DiDom' ) {
 				$tag = $element->tagName();
 				$src = $element->attr('src');
 				$mglSrc = $element->attr('mgl-src');
@@ -945,7 +944,7 @@ class Meow_MWL_Core {
 			if ( $tag === 'video' && empty( $src ) ) {
 				$sourceElements = $element->find('source');
 				if ( !empty( $sourceElements) ) {
-					if ( $this->parsingEngine === 'HtmlDomParser' ) {
+					if ( $this->engine === 'HtmlDomParser' ) {
 						$src = $sourceElements[0]->src;
 					} else {
 						$src = $sourceElements[0]->attr('src');
@@ -978,7 +977,7 @@ class Meow_MWL_Core {
 		if ( !$mediaId ) {
 			$attributes = apply_filters( 'mwl_image_attributes', $this->image_attributes );
 			foreach ( $attributes as $attribute ) {
-				if ( $this->parsingEngine === 'HtmlDomParser' ) {
+				if ( $this->engine === 'HtmlDomParser' ) {
 					$mediaId = $element->{$attribute};
 				} else {
 					$mediaId = $element->attr( $attribute );
@@ -989,40 +988,17 @@ class Meow_MWL_Core {
 			}
 		}
 	
-		// If a mediaId was found, add it to the element.
-		if ( $mediaId ) {
-
-			if ( isset( $tag ) && $tag === 'video' ) {
-				if ( $this->parsingEngine === 'HtmlDomParser' ) {
-					$element->{'data-mwl-video-id'} = $mediaId;
-				} else {
-					$element->attr( 'data-mwl-video-id', $mediaId );
-				}
-			} else {
-				if ( $this->parsingEngine === 'HtmlDomParser' ) {
-					$element->{'data-mwl-img-id'} = $mediaId;
-				} else {
-					$element->attr( 'data-mwl-img-id', $mediaId );
-				}
-			}
-	
-			// Add the mediaId to the images array
-			if ( !in_array( $mediaId, $this->images ) ) {
-				array_push( $this->images, $mediaId );
-			}
-
-			// In replace mode we need to replace the original HTML string with the modified one in the buffer.
-			if ( $this->renderingMode === 'replace' ) {
-				return str_replace( trim( $from, "</> " ), trim( $element, "</> " ), $buffer );
-			}
-
-			// In rewrite mode, we modify the DOM element directly, so we just return true to indicate a change was made.
-			if ( $this->renderingMode === 'rewrite' ) {
-				return true;
-			}
+		if ( !$mediaId ) {
+			return null;
 		}
-		
-		return false;
+
+		// Add the mediaId to the images array
+		if ( !in_array( $mediaId, $this->images ) ) {
+			array_push( $this->images, $mediaId );
+		}
+
+		$attribute = isset( $tag ) && $tag === 'video' ? 'data-mwl-video-id' : 'data-mwl-img-id';
+		return array( $attribute, (string) $mediaId );
 	}
 
 	function lightboxify_component( $html ) {
@@ -1058,7 +1034,7 @@ class Meow_MWL_Core {
 			foreach ( $components as $component ) {
 				$options = null;
 				
-				if ( $this->parsingEngine === 'HtmlDomParser' ) {
+				if ( $this->engine === 'HtmlDomParser' ) {
 					$options = $component->{$data_attribute};
 				} else {
 					$options = $component->attr( $data_attribute );
@@ -1111,11 +1087,30 @@ class Meow_MWL_Core {
 	}
 
 	/**
-	 * Replace mode: Modifies the buffer string directly via str_replace.
-	 * Used in standard (non-OB) mode.
+	 * Add the media IDs to the images and videos of the buffer.
+	 *
+	 * The DOM is only read, to know which elements match the selectors. The attributes are then added
+	 * in place, in the original HTML. Never go back to:
+	 * - replacing the text of an element with str_replace(): the same text inside another attribute (a
+	 *   title, for instance) was modified too, and the added quotes closed it: stored XSS (2026-12).
+	 * - printing the DOM: DiDom turns the accents inside scripts into entities, which breaks JSON-LD.
 	 */
-	function lightboxify_replace( $buffer ) {
-		$html = $this->init_parser( $buffer );
+	private function lightboxify_tags( $buffer ) {
+		// Before WordPress 6.2, the HTML is simply left as it is.
+		if ( !class_exists( 'WP_HTML_Tag_Processor' ) ) {
+			return $buffer;
+		}
+
+		// Number the elements, to find them again in the original HTML.
+		$index = 0;
+		$tags = new WP_HTML_Tag_Processor( $buffer );
+		while ( $tags->next_tag() ) {
+			if ( in_array( $tags->get_tag(), array( 'IMG', 'VIDEO' ), true ) ) {
+				$tags->set_attribute( 'data-mwl-index', (string) $index++ );
+			}
+		}
+
+		$html = $this->init_parser( $tags->get_updated_html() );
 		if ( !$html ) {
 			return $buffer;
 		}
@@ -1123,25 +1118,49 @@ class Meow_MWL_Core {
 		$this->lightbox_ignore_element( $html );
 		$this->lightboxify_component( $html );
 
-		$selectors = $this->get_selectors();
-		foreach ( $selectors as $selector ) {
+		$found = array();
+		foreach ( $this->get_selectors() as $selector ) {
 			$elements = $html->find( "$selector img, img$selector, $selector video, video$selector" );
 			$this->log_elements_found( $selector, $elements );
 
 			foreach ( $elements as $element ) {
-				$result = $this->lightboxify_element( $element, $buffer );
-				if ( $result !== false ) {
-					$buffer = $result;
+				$index = $this->engine === 'HtmlDomParser' ? $element->{'data-mwl-index'} : $element->attr( 'data-mwl-index' );
+				if ( !is_string( $index ) || isset( $found[$index] ) ) {
+					continue;
+				}
+				$attribute = $this->lightboxify_element( $element );
+				if ( $attribute ) {
+					$found[$index] = $attribute;
 				}
 			}
 		}
 
-		return $buffer;
+		if ( empty( $found ) ) {
+			return $buffer;
+		}
+
+		$index = 0;
+		$tags = new WP_HTML_Tag_Processor( $buffer );
+		while ( $tags->next_tag() ) {
+			if ( in_array( $tags->get_tag(), array( 'IMG', 'VIDEO' ), true ) ) {
+				if ( isset( $found[$index] ) ) {
+					$tags->set_attribute( $found[$index][0], $found[$index][1] );
+				}
+				$index++;
+			}
+		}
+		return $tags->get_updated_html();
 	}
 
 	/**
-	 * Rewrite mode: Modifies the DOM objects and serializes the DOM back to HTML.
-	 * Used in Output Buffering (OB) mode.
+	 * Standard mode: the content of a post. The mwl_data is written in the footer.
+	 */
+	function lightboxify_replace( $buffer ) {
+		return $this->lightboxify_tags( $buffer );
+	}
+
+	/**
+	 * Output Buffering (OB) mode: the whole page, with the mwl_data.
 	 */
 	function lightboxify_rewrite( $buffer ) {
 		// Ensure that the current buffer is post content with a HTML structure before we attempt anything.
@@ -1151,50 +1170,19 @@ class Meow_MWL_Core {
 			return $buffer;
 		}
 
-		$html = $this->init_parser( $buffer );
-		if ( !$html ) {
+		$html = $this->lightboxify_tags( $buffer );
+		if ( $html === $buffer ) {
 			return $buffer;
-		}
-
-		$this->lightbox_ignore_element( $html );
-		$this->lightboxify_component( $html );
-
-		$selectors = $this->get_selectors();
-		$hasChanges = false;
-
-		foreach ( $selectors as $selector ) {
-			$elements = $html->find( "$selector img, img$selector, $selector video, video$selector" );
-			$this->log_elements_found( $selector, $elements );
-
-			foreach ( $elements as $element ) {
-				if ( $this->lightboxify_element( $element, $buffer ) ) {
-					$hasChanges = true;
-				}
-			}
-		}
-
-		if ( !$hasChanges ) {
-			return $buffer;
-		}
-
-		// Serialize the modified DOM back to HTML
-		if ( $this->parsingEngine === 'HtmlDomParser' ) {
-			$buffer = $html->save();
-		} else {
-			// DiDom
-			$buffer = $html->html();
 		}
 
 		// Inject the mwl_data script before the closing </body> tag
 		$mwlData = $this->write_mwl_data( true );
-		if ( strpos( $buffer, '</body>' ) !== false ) {
-			$buffer = str_replace( '</body>', $mwlData . '</body>', $buffer );
-		} else {
+		$position = strripos( $html, '</body>' );
+		if ( $position === false ) {
 			$this->log( '⚠️ No </body> tag found in the buffer. Unable to inject mwl_data.' );
-			$buffer .= $mwlData;
+			return $html . $mwlData;
 		}
-
-		return $buffer;
+		return substr_replace( $html, (string) $mwlData, $position, 0 );
 	}
 
 	/**
@@ -1202,8 +1190,9 @@ class Meow_MWL_Core {
 	 */
 	private function init_parser( $buffer ) {
 		$html = null;
+		$this->engine = $this->parsingEngine;
 
-		if ( $this->parsingEngine === 'HtmlDomParser' ) {
+		if ( $this->engine === 'HtmlDomParser' ) {
 			$parser = new HtmlDomParser();
 			$charset = defined( 'DEFAULT_TARGET_CHARSET' ) ? DEFAULT_TARGET_CHARSET : 'UTF-8';
 			$html = $parser->str_get_html( $buffer, true, true, $charset, false );
@@ -1211,6 +1200,8 @@ class Meow_MWL_Core {
 
 		if ( !$html ) {
 			$this->log( '⚠️ HtmlDomParser wasn\'t used. Trying DiDom.' );
+			// It refuses the pages over 600 KB. The elements are then DiDom ones, so the rest must know it.
+			$this->engine = 'DiDom';
 			$html = new Document();
 			if ( defined( 'LIBXML_HTML_NOIMPLIED' ) && defined( 'LIBXML_HTML_NODEFDTD' ) ) {
 				$html->loadHtml( $buffer, LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD );
